@@ -134,8 +134,6 @@ public class SmithWatermanGotoh {
 			best_scores[j] = 0;
 		}
 
-        SmithWatermanUtil.intialiseConstructionArrays(g, best_scores);
-
 		float similarityScore, g1, g2, h1, h2;
 
 		Cell cell = new Cell();
