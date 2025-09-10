@@ -19,7 +19,15 @@
 package jaligner;
 
 import jaligner.matrix.Matrix;
+import parallel.SmithWaterManContstructionScoreTable;
 import parallel.SmithWatermanUtil;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 
 /**
  * An implementation of the Smith-Waterman algorithm with Gotoh's improvement
@@ -134,60 +142,26 @@ public class SmithWatermanGotoh {
 			best_scores[j] = 0;
 		}
 
-        SmithWatermanUtil.intialiseConstructionArrays(g, best_scores);
-
-		float similarityScore, g1, g2, h1, h2;
-
 		Cell cell = new Cell();
+        ExecutorService executorService = Executors.newFixedThreadPool(8);
 
-		for (int i = 1, k = n; i < m; i++, k += n) {
-			h = Float.NEGATIVE_INFINITY;
-			vDiagonal = best_scores[0];
-			for (int j = 1, l = k + 1; j < n; j++, l++) {
-				similarityScore = matrix[a1[i - 1]][a2[j - 1]];
 
-				// Fill the matrices
-				f = vDiagonal + similarityScore;
-
-				g1 = g[j] - e;
-				g2 = best_scores[j] - o;
-				if (g1 > g2) {
-					g[j] = g1;
-					sizesOfVerticalGaps[l] = (short) (sizesOfVerticalGaps[l - n] + 1);
-				} else {
-					g[j] = g2;
-				}
-
-				h1 = h - e;
-				h2 = best_scores[j - 1] - o;
-				if (h1 > h2) {
-					h = h1;
-					sizesOfHorizontalGaps[l] = (short) (sizesOfHorizontalGaps[l - 1] + 1);
-				} else {
-					h = h2;
-				}
-
-				vDiagonal = best_scores[j];
-				best_scores[j] = maximum(f, g[j], h, 0);
-
-				// Determine the traceback direction
-				if (best_scores[j] == 0) {
-					pointers[l] = Directions.STOP;
-				} else if (best_scores[j] == f) {
-					pointers[l] = Directions.DIAGONAL;
-				} else if (best_scores[j] == g[j]) {
-					pointers[l] = Directions.UP;
-				} else {
-					pointers[l] = Directions.LEFT;
-				}
-
-				// Set the traceback start at the current cell i, j and score
-				if (best_scores[j] > cell.getScore()) {
-					cell.set(i, j, best_scores[j]);
-				}
-			}
+        ArrayList<Callable<Cell>> cells = new ArrayList<>();
+        List<Future<Cell>> futureCells = new ArrayList<>();
+        for (int i = 1, k = n; i < m; i++, k += n) {
+            cells.add(new SmithWaterManContstructionScoreTable(best_scores, g, matrix, a1,
+                a2, pointers, sizesOfVerticalGaps, sizesOfHorizontalGaps, o, e, i, k));
 		}
-		return cell;
+        try
+        {
+            futureCells = executorService.invokeAll(cells);
+            executorService.shutdown();
+        } catch (Exception exception) {
+            exception.printStackTrace();
+        }
+
+
+        return cell;
 	}
 
 	/**
